@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Compiler Value="/usr/bin/fpc" Date="1729704584"/>
+  <Params Value="-MObjFPC -Scaghi -Cg -CirotR -O1 -gw3 -gl -gh -gt -l -vewnhibq -Fi/run/media/ioannis/3026CE7D6549743B/IMuehle/lib/x86_64-linux -Fu/run/media/ioannis/3026CE7D6549743B/IMuehle/ -Fu/usr/share/lazarus/lcl/units/x86_64-linux/gtk2 -Fu/usr/share/lazarus/lcl/units/x86_64-linux -Fu/usr/share/lazarus/components/freetype/lib/x86_64-linux -Fu/usr/share/lazarus/components/lazutils/lib/x86_64-linux -Fu/usr/share/lazarus/packager/units/x86_64-linux -FU/run/media/ioannis/3026CE7D6549743B/IMuehle/lib/x86_64-linux/ -FE/run/media/ioannis/3026CE7D6549743B/IMuehle/ -o/run/media/ioannis/3026CE7D6549743B/IMuehle/IMuehle -dLCL -dLCLgtk2 IMuehle.lpr"/>
+</CONFIG>
