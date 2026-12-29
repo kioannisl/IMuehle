@@ -5,7 +5,7 @@ unit Test;
 interface
 
 uses
-  Classes, SysUtils, bpf, nn;
+  Classes, SysUtils, bpf, nn, imath;
 
 procedure testAll;
 
@@ -14,9 +14,8 @@ implementation
 function testBPF1: int64;
 var
        	root: TBPFSet;
-        res: TBPFF;
         a, b, c, d, e, f, g, h, i: TBPF;
-        dbg: TBPFF;
+        dbg : TBPFF;
 begin
         try begin
                 Result := 0;
@@ -98,7 +97,7 @@ begin
                 a := root.CreateRootBPF(3);
                 b := a.Pow(a);
                 b.BackProp;
-                assert(abs(a.GetG - 56.6625) < 0.001);
+                assert(ICompFloat(a.GetG, 56.6625));
                 assert(b.GetV = 27);
                 root.reset;
 
@@ -106,7 +105,6 @@ begin
                 a := root.CreateRootBPF(8.0);
                 b := a.relu;
                 b.BackProp;
-                dbg := a.GetG;
                 assert(a.GetG = 1);
                 assert(b.GetV = 8);
                 root.reset;
@@ -119,7 +117,7 @@ begin
                 assert(b.GetV = 0);
                 root.reset;
 
-                {//TanH1
+                //TanH1
                 a := root.CreaterootBPF(100);
                 b := a.TanH;
                 b.BackProp;
@@ -131,9 +129,9 @@ begin
                 a := root.CreaterootBPF(1);
                 b := a.TanH;
                 b.BackProp;
-                assert(a.GetG = 0.41997434161402614);
-                assert(b.GetV = 0.7615941559557649);
-                root.reset;}
+                assert(ICompFloat(a.GetG, 0.41997434161402614));
+                assert(ICompFloat(b.GetV, 0.7615941559557649));
+                root.reset;
 
                 //super test
                 a := root.CreateRootBPF(-4);
@@ -147,15 +145,15 @@ begin
                 i := h * b / (f * (a * root.CreateRootBPF(-1)) + e.Pow(f));
 		i := i + root.CreateRootBPF(1);
                 i.BackProp;
-                assert(abs(i.GetV - 86.13480377197266) < 0.001);
-                assert(abs(a.getG - -203.345703125) < 0.001);
-                assert(abs(b.GetG - -22.36258316040039) < 0.001);
-                assert(abs(c.GetG - 2108.23974609375) < 0.001);
-                assert(abs(d.GetG - 98.42813110351562) < 0.001);
-                assert(abs(e.getG - 10.808828353881836) < 0.001);
-                assert(abs(f.GetG - -380.3653259277344) < 0.001);
-                assert(abs(g.GetG - -161.84487915039062) < 0.001);
-                assert(abs(h.GetG - -16.22368621826172) < 0.001);
+                assert(ICompFloat(i.GetV, 86.13480377197266));
+                assert(ICompFloat(a.getG, -203.345703125));
+                assert(ICompFloat(b.GetG, -22.36258316040039));
+                assert(ICompFloat(c.GetG, 2108.23974609375));
+                assert(ICompFloat(d.GetG, 98.42813110351562));
+                assert(ICompFloat(e.getG, 10.808828353881836));
+                assert(ICompFloat(f.GetG, -380.3653259277344));
+                assert(ICompFloat(g.GetG, -161.84487915039062));
+                assert(ICompFloat(h.GetG, -16.22368621826172));
                 assert(i.GetG = 1.0);
         end
         finally begin
@@ -173,10 +171,22 @@ begin
     	FreeAndNil(nn);
 end;
 
+function testIMath: uint64;
+begin
+ 	Result := 0;
+
+end;
+
 procedure testAll;
 var
 	testRes: int64;
 begin
+        testRes := testIMath;
+	WriteLn('Test IMath: ', testres);
+        if (testRes <> 0) then begin
+        	Halt();
+        end;
+
         testRes := testBPF1;
 	WriteLn('Test BPF1: ', testres);
         if (testRes <> 0) then begin

@@ -54,6 +54,11 @@
         <Filename Value="nn.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
+      <Unit>
+        <Filename Value="imath.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="IMath"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

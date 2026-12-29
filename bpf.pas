@@ -6,10 +6,10 @@ unit BPF;
 interface
 
 uses
-	Classes, SysUtils, fgl, math;
+	Classes, SysUtils, fgl, imath;
 
 type
-        TBPFO = (oNone, oAdd, oMul, oPow, oRelu);
+        TBPFO = (oNone, oAdd, oMul, oPow, oTanH);
 
         TBPFID = uint64;
         TBPFIDList = specialize TFPGList<TBPFID>;
@@ -68,7 +68,7 @@ type
 		destructor Destroy; override;
 		function CreateRootBPF(pv: TBPFF): TBPF;
                 function CreateChildBPF(pv: TBPFF; p1, p2: TBPFID; op : TBPFO): TBPF;
-                function GetCashedBPF(pv: TBPFF): TBPF;
+                function GetCashedBPF(idx: uint64): TBPF;
                 procedure reset();
     	end;
 
@@ -76,6 +76,10 @@ implementation
 const
 	BPFInvldID : TBPFID = High(TBPFID);
         MConstE : Double = 2.71828;
+
+        CasheNegOne = 0;
+        CasheMCE = 1;
+        CasheZero = 2;
 
 procedure TBPFSet.GenCasheBPF;
 begin
@@ -129,20 +133,9 @@ begin
         self.bpfs.Add(info);
 end;
 
-function TBPFSet.GetCashedBPF(pv: TBPFF): TBPF;
+function TBPFSet.GetCashedBPF(idx: uint64): TBPF;
 begin
-	if (pv = -1.0) then begin
-		Result := self.casheBpf[0];
-        end else
-        if (pv = MConstE) then begin
-        	Result := self.casheBpf[1];
-        end else
-        if (pv = 0.0) then begin
-        	Result := self.casheBpf[2];
-        end
-        else begin
-        	assert(false);
-        end;
+	Result := self.casheBPF[idx];
 end;
 
 procedure TBPFSet.reset();
@@ -176,7 +169,6 @@ var
 begin
 	ids := TBPFIDList.Create;
         BuildTopo(Self, ids);
-        //list.List[self.idx]^.g := 1.0;
         list := self.parent.bpfs;
         tempInfo := list[self.idx];
        	tempInfo.g := 1.0;
@@ -187,7 +179,6 @@ begin
                 oNone: begin end;
                 oAdd: begin
                 	for j := 0 to High(info.p) do begin
-                        	//list.List[info.p[j]]^.g := list[info.p[j]].g + info.g;
                                 tempInfo := list[info.p[j]];
                                 tempInfo.g += info.g;
                                 list[info.p[j]] := tempInfo;
@@ -195,30 +186,24 @@ begin
                 end;
                 oMul: begin
                 	for j := 0 to High(info.p) do begin
-                        	//list.List[info.p[j]]^.g := list[info.p[j]].g + (list[info.p[High(info.p) - j]].v * info.g);
                                 tempInfo := list[info.p[j]];
                                 tempInfo.g += (list[info.p[High(info.p) - j]].v * info.g);
                                 list[info.p[j]] := tempInfo;
                         end;
                 end;
                 oPow: begin
-                	//list.List[info.p[0]]^.g := list[info.p[0]].g + (list[info.p[1]].v * Power(list[info.p[0]].v, list[info.p[1]].v - 1) * info.g);
                         tempInfo := list[info.p[0]];
-                        tempInfo.g += (list[info.p[1]].v * Power(list[info.p[0]].v, list[info.p[1]].v - 1) * info.g);
+                        tempInfo.g += (list[info.p[1]].v * IPower(list[info.p[0]].v, list[info.p[1]].v - 1) * info.g);
                         list[info.p[0]] := tempInfo;
 
-                        //list.List[info.p[1]]^.g := list[info.p[1]].g + (Power(list[info.p[0]].v, list[info.p[1]].v) * LogN(MConstE, System.Abs(list[info.p[0]].v)) * info.g);
                         tempInfo := list[info.p[1]];
-                        tempInfo.g += (Power(list[info.p[0]].v, list[info.p[1]].v) * LogN(MConstE, System.Abs(list[info.p[0]].v)) * info.g);
+                        tempInfo.g += (IPower(list[info.p[0]].v, list[info.p[1]].v) * ILogN(MConstE, IAbs(list[info.p[0]].v)) * info.g);
                         list[info.p[1]] := tempInfo;
                 end;
-                oRelu: begin
-                    	if (info.v > 0) then begin
-                        	//list.List[info.p[j]]^.g := list[info.p[j]].g + info.g;
-                                tempInfo := list[info.p[0]];
-                                tempInfo.g += info.g;
-                                list[info.p[0]] := tempInfo;
-                      	end;
+                oTanH: begin
+                	tempInfo := list[info.p[0]];
+                        tempInfo.g += ISqr(ISech(list[info.p[0]].v));
+                        list[info.p[0]] := tempInfo;
                 end;
                 else begin
                    	assert(false);
@@ -284,14 +269,14 @@ var
         temp: TBPF;
 begin
 	assert(IsEqualGUID(self.parent.guid, b.parent.guid));
-        temp := b.Pow(self.parent.GetCashedBPF(-1.0));
+        temp := b.Pow(self.parent.GetCashedBPF(CasheNegOne));
         value := self.parent.bpfs[self.idx].v * self.parent.bpfs[temp.idx].v;
         Result := self.parent.CreateChildBPF(value, self.idx, temp.idx, oMul);
 end;
 
 function TBPF.Neg: TBPF;
 begin
-        Result := self.Mul(self.parent.GetCashedBPF(-1.0));
+        Result := self.Mul(self.parent.GetCashedBPF(CasheNegOne));
 end;
 
 function TBPF.Pow(b: TBPF): TBPF;
@@ -299,18 +284,21 @@ var
         value: TBPFF;
 begin
 	assert(IsEqualGUID(self.parent.guid, b.parent.guid));
-        value := Power(self.parent.bpfs[self.idx].v, b.parent.bpfs[b.idx].v);
+        value := IPower(self.parent.bpfs[self.idx].v, b.parent.bpfs[b.idx].v);
         Result := self.parent.CreateChildBPF(value, self.idx, b.idx, oPow);
 end;
 
 function TBPF.Exp: TBPF;
 begin
-	Result := self.Pow(self.parent.GetCashedBPF(MConstE));
+	Result := self.Pow(self.parent.GetCashedBPF(CasheMCE));
 end;
 
 function TBPF.TanH: TBPF;
+var
+        value: TBPFF;
 begin
-	Result := ((self.Exp).Sub((self.Neg).Exp))._Div((self.Exp).Add((self.Neg).Exp));
+        value := ITanH(self.parent.bpfs[self.idx].v);
+        Result := self.parent.CreateChildBPF(value, self.idx, BPFInvldID, oTanH);
 end;
 
 function TBPF.Abs: TBPF;
@@ -318,22 +306,22 @@ begin
 	if (self.GetV < 0) then begin
                 Result := self.Neg;
         end else begin
-                Result := self.parent.CreateChildBPF(self.GetV, self.idx, BPFInvldID, oAdd);
+                Result := self.Copy;
         end;
 end;
 
 function TBPF.relu: TBPF;
 begin
-        if (self.GetV < 0) then begin
-        	Result := self.parent.CreateChildBPF(0, self.idx, BPFInvldID, oRelu);
+        if (self.GetV <= 0) then begin
+        	Result := self.parent.casheBpf[CasheZero];
         end else begin
-                Result := self.parent.CreateChildBPF(self.GetV, self.idx, BPFInvldID, oRelu);
+                Result := self.copy;
         end;
 end;
 
 function TBPF.copy: TBPF;
 begin
-	Result := self.Add(self.parent.GetCashedBPF(0.0));
+	Result := self.Add(self.parent.GetCashedBPF(CasheZero));
 end;
 
 function TBPF.GetV: TBPFF;
@@ -348,7 +336,7 @@ end;
 
 class operator TBPF.<>(const rhs, lhs: TBPF): boolean;
 begin
-        Result := not (IsEqualGUID(rhs.parent.guid, lhs.parent.guid) and (rhs.idx = lhs.idx));
+        Result := not (rhs = lhs);
 end;
 
 class operator TBPF.=(const rhs, lhs: TBPF): boolean;

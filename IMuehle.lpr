@@ -10,7 +10,7 @@ uses
   athreads,
   {$ENDIF}
   Interfaces, // this includes the LCL widgetset
-  Forms, main, BPF, test, nn
+  Forms, main, BPF, test, nn, IMath
   { you can add units after this };
 
 {$R *.res}
